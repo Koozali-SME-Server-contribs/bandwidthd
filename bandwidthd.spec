@@ -19,7 +19,7 @@ Patch3: 	bandwidthd-2.0.1.1-mariadb.patch
 Patch4: 	0001-Gracefuly-exit-upon-pcap_findalldevs-error.patch
 Patch5:		bandwidthd-gcc5.patch
 # from Nethserver
-Patch6:         
+#Patch6:         
 
 BuildRoot:      %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
 BuildRequires:  autoconf, gd-devel, libpng-devel
