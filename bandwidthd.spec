@@ -24,6 +24,8 @@ Patch4: 	0001-Gracefuly-exit-upon-pcap_findalldevs-error.patch
 Patch5:		bandwidthd-gcc5.patch
 #https://sourceforge.net/p/bandwidthd/patches/17/
 Patch6:  	bandwidthd-phpdivbyzero.patch
+# from debian
+Patch7: 0005-Add-missing-MAIL-table-header-to-generated-static-ht.patch
 # from Nethserver
 #Patch6:         
 
@@ -72,6 +74,7 @@ is graphed on a Celeron 450 every 10 minutes.
 %patch3 -p1
 %patch5 -p1 -F 3
 %patch6 -p1
+%patch7 -p1
 
 %build
 cp -af /usr/lib/rpm/config.{sub,guess} .
@@ -153,6 +156,7 @@ rm -rf $RPM_BUILD_ROOT
 - prevent crash is no network Gracefuly-exit-upon-pcap_findalldevs-error [SF: 21]
 - apply gcc5 patch GCC 8+ on el8 C99 inline conflict with previous C98
 - fix php div by zero [SF: 17]
+- add MAIL in table  CVS 20090917 debian 0005
 
 * Wed Jun 29 2022 Jean-Philippe Pialasse <tests@pialasse.com> 2.0.1.1-9.sme
 - fix systemd unit chmod [SME: 11046]
