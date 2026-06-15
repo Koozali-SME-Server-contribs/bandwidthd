@@ -1,0 +1,387 @@
+diff --git a/bandwidthd.spec b/bandwidthd.spec
+index 23f86a4..2e356de 100644
+--- a/bandwidthd.spec
++++ b/bandwidthd.spec
+@@ -1,5 +1,7 @@
+-# You can compile this without postgresql support by running:
+-# rpmbuild -ba bandwidthd.spec --without pgsql
++# You can compile this without sqlite support by running:
++# rpmbuild -ba bandwidthd.spec --without sqlite --with pgsql
++%bcond_with pgsql
++%bcond_without sqlite
+ 
+ Name:           bandwidthd
+ Version:        2.0.1
+@@ -14,8 +16,12 @@ Source1:        %{name}
+ Source2:        %{name}.service
+ BuildRoot:      %{_tmppath}/%{name}-%{version}-%{release}-root-%(%{__id_u} -n)
+ BuildRequires:  autoconf, gd-devel, libpng-devel, bison, flex
+-%{?!_without_pgsql:BuildRequires: postgresql-devel}
+-%{?!_without_sqlite:BuildRequires: sqlite-devel}
++%if %{with pgsql}
++BuildRequires: postgresql-devel
++%endif
++%if %{with sqlite}
++BuildRequires: sqlite-devel
++%endif
+ %if "0%{?dist}" == "0.el4"
+ BuildRequires:  libpcap
+ %else
+@@ -76,11 +82,9 @@ install %{SOURCE1} $RPM_BUILD_ROOT%{_sysconfdir}/rc.d/init.d/
+ %endif
+ # install apache configuration
+ install -d $RPM_BUILD_ROOT%{_sysconfdir}/httpd/conf.d
+-echo "Alias /%{name} %{_var}/www/%{name}/htdocs" \
+-  > $RPM_BUILD_ROOT%{_sysconfdir}/httpd/conf.d/%{name}.conf
+-# remove execute bit for gif and sh script without #!
+-chmod -x phphtdocs/*
+-
++install -m 0644 -T httpd.conf $RPM_BUILD_ROOT%{_sysconfdir}/httpd/conf.d/%{name}.conf
++install -m 0755 -d $RPM_BUILD_ROOT%{_datarootdir}/%{name}
++install -m 0644 -t $RPM_BUILD_ROOT%{_datarootdir}/%{name} phphtdocs/*.* phphtdocs/.htaccess
+ 
+ %clean
+ rm -rf $RPM_BUILD_ROOT
+@@ -97,8 +101,7 @@ rm -rf $RPM_BUILD_ROOT
+ 
+ %files
+ %defattr(-,root,root,-)
+-%doc README CHANGELOG TODO
+-%{?!_without_pgsql:%doc phphtdocs}
++%doc README CHANGELOG TODO schema.postgresql
+ %config(noreplace) %{_sysconfdir}/%{name}.conf
+ %config(noreplace) %{_sysconfdir}/httpd/conf.d/%{name}.conf
+ %if 0%{?fedora} || 0%{?rhel} > 6
+@@ -109,7 +112,7 @@ rm -rf $RPM_BUILD_ROOT
+ %{_sbindir}/%{name}
+ %dir %{_var}/www/%{name}
+ %{_var}/www/%{name}/*
+-
++%{_datarootdir}/%{name}
+ 
+ %changelog
+ * Thu Jul 28 2016 Davide Principi <davide.principi@nethesis.it> - 2.0.1-32
+diff --git a/etc/bandwidthd.conf b/etc/bandwidthd.conf
+index 948af20..82d9f2a 100644
+--- a/etc/bandwidthd.conf
++++ b/etc/bandwidthd.conf
+@@ -46,8 +46,14 @@ subnet 172.16.0.0/12
+ #Usually set this to false if you only want cdf output or
+ #you are using the database output option.  Bandwidthd will use very little
+ #ram and cpu if this is set to false.
+-#graph true
++graph false
+ 
+ #Set META REFRESH seconds (default 150, use 0 to disable).
+ #meta_refresh 150
+ 
++# SQLite DB path
++sqlite_filename "/var/www/bandwidthd/stats.db"
++
++# Provide a default sensor name to avoid "unset" value
++sensor_id "default"
++
+diff --git a/httpd.conf b/httpd.conf
+new file mode 100644
+index 0000000..702b100
+--- /dev/null
++++ b/httpd.conf
+@@ -0,0 +1,8 @@
++#
++# bandwidthd configuration
++#
++Alias /bandwidthd /usr/share/bandwidthd
++<Directory /usr/share/bandwidthd>
++  php_value short_open_tag on
++  Require ip 127.0.0.1
++</Directory>
+\ No newline at end of file
+diff --git a/phphtdocs/.htaccess b/phphtdocs/.htaccess
+new file mode 100644
+index 0000000..930e736
+--- /dev/null
++++ b/phphtdocs/.htaccess
+@@ -0,0 +1 @@
++php_value short_open_tag on
+diff --git a/phphtdocs/config.conf b/phphtdocs/config.conf.php
+similarity index 61%
+rename from phphtdocs/config.conf
+rename to phphtdocs/config.conf.php
+index 56ec5d4..c7ea3d6 100644
+--- a/phphtdocs/config.conf
++++ b/phphtdocs/config.conf.php
+@@ -3,5 +3,4 @@ define("DFLT_WIDTH", 900);
+ define("DFLT_HEIGHT", 256);
+ define("DFLT_INTERVAL", INT_DAILY);
+ 
+-$db_connect_string = "user = derby dbname = bandwidthd"
+-?>
+\ No newline at end of file
++$db_connect_string = "sqlite:/var/www/bandwidthd/stats.db";
+diff --git a/phphtdocs/details.php b/phphtdocs/details.php
+index 749d99f..baa793b 100644
+--- a/phphtdocs/details.php
++++ b/phphtdocs/details.php
+@@ -38,6 +38,8 @@ else
+ 	$txtable = "bd_tx_log";
+ 	}
+ 
++$sql_subnet = prepare_sql_subnet($ip);
++
+ $sql = "select rx.scale as rxscale, tx.scale as txscale, tx.total+rx.total as total, tx.total as sent,
+ rx.total as received, tx.tcp+rx.tcp as tcp, tx.udp+rx.udp as udp,
+ tx.icmp+rx.icmp as icmp, tx.http+rx.http as http,
+@@ -49,7 +51,7 @@ sum(http) as http, sum(p2p) as p2p, sum(ftp) as ftp
+ from sensors, $txtable
+ where sensor_name = '$sensor_name'
+ and sensors.sensor_id = ".$txtable.".sensor_id
+-and ip <<= '$ip'
++$sql_subnet
+ group by ip) as tx,
+                                                                                                                              
+ (SELECT ip, max(total/sample_duration)*8 as scale, sum(total) as total, sum(tcp) as tcp, sum(udp) as udp, sum(icmp) as icmp,
+@@ -57,14 +59,16 @@ sum(http) as http, sum(p2p) as p2p, sum(ftp) as ftp
+ from sensors, $rxtable
+ where sensor_name = '$sensor_name'
+ and sensors.sensor_id = ".$rxtable.".sensor_id
+-and ip <<= '$ip'
++$sql_subnet
+ group by ip) as rx
+                                                                                                                              
+ where tx.ip = rx.ip;";
+-//echo "</center><pre>$sql</pre><center>";exit(0);
+-$result = pg_query($sql);
++//error_log($sql); printf('</center><tt>%s</tt><center>', $sql);
++$db = ConnectDb();
++$result = $db->query($sql);
+ echo "<table width=100% border=1 cellspacing=0><tr><td>Ip<td>Name<td>Total<td>Sent<td>Received<td>tcp<td>udp<td>icmp<td>http<td>p2p<td>ftp";
+-$r = pg_fetch_array($result);
++$r = $result->fetch();
++$db = NULL;
+ echo "<tr><td>";
+ if (strpos($ip, "/") === FALSE)
+ 	echo "$ip<td>".gethostbyaddr($ip);
+diff --git a/phphtdocs/graph.php b/phphtdocs/graph.php
+index 07d3e12..9c09998 100644
+--- a/phphtdocs/graph.php
++++ b/phphtdocs/graph.php
+@@ -112,15 +112,16 @@ $a_ftp = array();
+ $a_http = array();
+ $a_p2p = array();
+ 
+-$sql = "select *, extract(epoch from timestamp) as ts from sensors, $table where sensors.sensor_id = ".$table.".sensor_id and ip <<= '$ip' and sensor_name = '$sensor_name' and timestamp > $timestamp::abstime and timestamp < ".($timestamp+$interval)."::abstime order by ip;";
+-//echo $sql."<br>"; exit(1);
+-$result = pg_query($sql);
++$sql_subnet = prepare_sql_subnet($ip);
++$sql = "select *, timestamp as ts from sensors, $table where sensors.sensor_id = ".$table.".sensor_id $sql_subnet and sensor_name = '$sensor_name' and timestamp > $timestamp and timestamp < ".($timestamp+$interval)." order by ip;";
++//error_log($sql);
++$result = $db->query($sql);
+ 
+ // The SQL statement pulls the data out of the database ordered by IP address, that way we can average each
+ // datapoint for each IP address to provide smoothing and then toss the smoothed value into the accumulator
+ // to provide accurate total traffic rate.
+ 
+-while ($row = pg_fetch_array($result))
++while ($row = $result->fetch())
+ 	{
+ 	if ($row['ip'] != $last_ip)
+ 		{
+@@ -161,7 +162,7 @@ $p2p = $a_p2p;
+ $YMax += $YMax*0.05;    // Add an extra 5%
+ 
+ // if a y scale was specified override YMax
+-if (isset($yscale))
++if (isset($yscale) && $yscale > 0)
+     $YMax = $yscale/8;
+ 
+ // Plot the data
+diff --git a/phphtdocs/include.php b/phphtdocs/include.php
+index 3c33d5f..6d5f585 100644
+--- a/phphtdocs/include.php
++++ b/phphtdocs/include.php
+@@ -1,4 +1,6 @@
+ <?
++error_reporting(E_ALL & ~(E_NOTICE|E_STRICT));
++
+ define("INT_DAILY", 60*60*24*2);
+ define("INT_WEEKLY", 60*60*24*8);
+ define("INT_MONTHLY", 60*60*24*35);
+@@ -7,21 +9,18 @@ define("INT_YEARLY", 60*60*24*400);
+ define("XOFFSET", 90);
+ define("YOFFSET", 45);
+ 
+-require("config.conf");
+-
+-function ConnectDb()
+-    {
+-	global $db_connect_string;
++require("config.conf.php");
+ 
+-    $db = pg_pconnect($db_connect_string);
+-    if (!$db)
+-        {
+-        printf("DB Error, could not connect to database");
+-        exit(1);
+-        }
+-    return($db);
++function ConnectDb() {
++    global $db_connect_string;
++    try {
++        $db = new PDO($db_connect_string);
++    } catch (PDOException $ex) {
++        die("DB Error, could not connect to database: "  . $ex->getMessage());
+     }
+-                                                                                                                             
++    return $db;
++}
++
+ function fmtb($kbytes)
+ 	{
+ 	$Max = 1024;
+@@ -49,6 +48,23 @@ function fmtb($kbytes)
+ 	return(sprintf("<td align=right><tt>%.1f%s</td>", $Output, $Suffix));
+ 	}
+ 
++function ip2s32($ip) {
++    $i = ip2long($ip);
++    return ($i & 0x80000000 ? '-' . ((~$i & 0x7fffffff)+1) : ''. ($i & 0x7fffffff));
++}
++
++function prepare_sql_subnet($subnet) {
++    list($snet, $smask) = explode('/', $subnet);
++    $inet = ip2s32($snet);
++    if($smask > 0 && $smask < 32) {
++        $mask = -1 << (32 - (int)$smask);
++        return "and (ip & $mask = $inet)";
++    } elseif ($inet) {
++        return "and ip = " . $inet;
++    }
++    return "";
++}
++
+ $starttime = time();
+ set_time_limit(300);
+ ?>
+\ No newline at end of file
+diff --git a/phphtdocs/index.php b/phphtdocs/index.php
+index f13543f..8160e8f 100644
+--- a/phphtdocs/index.php
++++ b/phphtdocs/index.php
+@@ -23,7 +23,7 @@ if (isset($_GET['limit']) && $_GET['limit'] != "none")
+ 
+ $db = ConnectDb();
+ ?>
+-<FORM name="navigation" method=get action=<?=$PHP_SELF?>>
++<FORM name="navigation" method="get">
+ <table width=100% cellspacing=0 cellpadding=5 border=1>
+ <tr>
+ <td><SELECT name="sensor_name">
+@@ -31,8 +31,8 @@ $db = ConnectDb();
+ <OPTION value="none">--Select A Sensor--
+ <?
+ $sql = "SELECT sensor_name from sensors order by sensor_name;";
+-$result = pg_query($sql);
+-while ($r = pg_fetch_array($result))
++$result = $db->query($sql);
++while ($r = $result->fetch(PDO::FETCH_ASSOC))
+     echo "<option value=\"".$r['sensor_name']."\" ".($sensor_name==$r['sensor_name']?"SELECTED":"").">".$r['sensor_name']."\n";
+ ?>
+ </SELECT>
+@@ -81,8 +81,9 @@ else
+ 	echo "<h2>All Records - $sensor_name</h2>";
+ 
+ // Sqlize the incomming variables
+-if (isset($subnet))
+-	$sql_subnet = "and ip <<= '$subnet'";
++if (isset($subnet)) {
++    $sql_subnet = prepare_sql_subnet($subnet);
++}
+ 
+ // Sql Statement
+ $sql = "select tx.ip, rx.scale as rxscale, tx.scale as txscale, tx.total+rx.total as total, tx.total as sent, 
+@@ -97,7 +98,7 @@ from sensors, bd_tx_log
+ where sensor_name = '$sensor_name'
+ and sensors.sensor_id = bd_tx_log.sensor_id
+ $sql_subnet
+-and timestamp > $timestamp::abstime and timestamp < ".($timestamp+$interval)."::abstime
++and timestamp > $timestamp and timestamp < ".($timestamp+$interval)."
+ group by ip) as tx,
+ 
+ (SELECT ip, max(total/sample_duration)*8 as scale, sum(total) as total, sum(tcp) as tcp, sum(udp) as udp, sum(icmp) as icmp,
+@@ -106,19 +107,19 @@ from sensors, bd_rx_log
+ where sensor_name = '$sensor_name'
+ and sensors.sensor_id = bd_rx_log.sensor_id
+ $sql_subnet
+-and timestamp > $timestamp::abstime and timestamp < ".($timestamp+$interval)."::abstime
++and timestamp > $timestamp and timestamp < ".($timestamp+$interval)."
+ group by ip) as rx
+ 
+ where tx.ip = rx.ip
+ order by total desc;";
+ 
+-//echo "</center><pre>$sql</pre><center>"; exit(0);
+-pg_query("SET sort_mem TO 30000;");
+-$result = pg_query($sql);
+-pg_query("set sort_mem to default;");
+-
++//echo "</center><pre>$sql</pre><center>"; error_log($sql);
++$pdoResult = $db->query($sql);
++$result = $pdoResult->fetchAll();
++$db = NULL;
++$num_rows = count($result);
+ if ($limit == "all")
+-	$limit = pg_num_rows($result);
++	$limit = $num_rows;
+ 
+ echo "<table width=100% border=1 cellspacing=0><tr><td>Ip<td>Name<td>Total<td>Sent<td>Received<td>tcp<td>udp<td>icmp<td>http<td>p2p<td>ftp";
+ 
+@@ -129,9 +130,9 @@ if (!isset($subnet)) // Set this now for total graphs
+ echo "<TR><TD><a href=Total>Total</a><TD>$subnet";
+ foreach (array("total", "sent", "received", "tcp", "udp", "icmp", "http", "p2p", "ftp") as $key)
+ 	{
+-	for($Counter=0, $Total = 0; $Counter < pg_num_rows($result); $Counter++)
++	for($Counter=0, $Total = 0; $Counter < $num_rows; $Counter++)
+ 		{
+-		$r = pg_fetch_array($result, $Counter);
++		$r = $result[$Counter];
+ 		$Total += $r[$key];
+ 		}
+ 	echo fmtb($Total);
+@@ -139,9 +140,10 @@ foreach (array("total", "sent", "received", "tcp", "udp", "icmp", "http", "p2p",
+ echo "\n";
+ 
+ // Output Other Lines
+-for($Counter=0; $Counter < pg_num_rows($result) && $Counter < $limit; $Counter++)
++for($Counter=0; $Counter < $num_rows && $Counter < $limit; $Counter++)
+ 	{
+-	$r = pg_fetch_array($result, $Counter);
++	$r = $result[$Counter];
++	$r['ip'] = long2ip($r['ip']);
+ 	echo "<tr><td><a href=#".$r['ip'].">";
+ 	echo $r['ip']."<td>".gethostbyaddr($r['ip']);
+ 	echo "</a>";
+@@ -152,9 +154,9 @@ for($Counter=0; $Counter < pg_num_rows($result) && $Counter < $limit; $Counter++
+ echo "</table></center>";
+ 
+ // Output Total Graph
+-for($Counter=0, $Total = 0; $Counter < pg_num_rows($result); $Counter++)
++for($Counter=0, $Total = 0; $Counter < $num_rows; $Counter++)
+ 	{
+-	$r = pg_fetch_array($result, $Counter);
++	$r = $result[$Counter];
+ 	$scale = max($r['txscale'], $scale);
+ 	$scale = max($r['rxscale'], $scale);
+ 	}
+@@ -177,9 +179,10 @@ echo "<img src=legend.gif><br>\n";
+ 
+ 
+ // Output Other Graphs
+-for($Counter=0; $Counter < pg_num_rows($result) && $Counter < $limit; $Counter++) 
++for($Counter=0; $Counter < $num_rows && $Counter < $limit; $Counter++)
+ 	{
+-	$r = pg_fetch_array($result, $Counter);
++	$r = $result[$Counter];
++	$r['ip'] = long2ip($r['ip']);
+ 	echo "<a name=".$r['ip']."><h3><a href=details.php?sensor_name=$sensor_name&ip=".$r['ip'].">";
+ 	if ($r['ip'] == "0.0.0.0")
+ 		echo "Total - Total of all subnets</h3>";

@@ -14,6 +14,8 @@ Show list of outstanding bugs: [All](https://bugs.koozali.org/buglist.cgi?action
 [Verified](https://bugs.koozali.org/buglist.cgi?action=wrap&bug_status=VERIFIED&classification=Contribs&component=bandwidthd&list_id=105781&order=changeddate+DESC%2Ccomponent%2Cpriority%2Cbug_severity&product=SME+Contribs&query_format=advanced)  
 [Resolved](https://bugs.koozali.org/buglist.cgi?action=wrap&bug_status=RESOLVED&classification=Contribs&component=bandwidthd&list_id=105781&order=changeddate+DESC%2Ccomponent%2Cpriority%2Cbug_severity&product=SME+Contribs&query_format=advanced) 
 
+patch were found here: https://sources.debian.org/patches/bandwidthd/2.0.1+cvs20090917-19/, and created from nethserver git https://github.com/NethServer/bandwidthd (based on 2.0.1)
+
 ## Description
 
 Programmed by David Hinkle, Commissioned by DerbyTech of Illinois.  

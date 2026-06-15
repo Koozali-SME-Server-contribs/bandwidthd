@@ -1,0 +1,61 @@
+diff --git a/phphtdocs/details.php b/phphtdocs/details.php
+index 2fdbf06..cea9b87 100644
+--- a/phphtdocs/details.php
++++ b/phphtdocs/details.php
+@@ -74,7 +74,7 @@ where tx.ip = rx.ip;";
+ //error_log($sql); printf('<tt>%s</tt>', $sql);
+ $db = ConnectDb();
+ $result = $db->query($sql);
+-echo "<table class='table table-striped table-hover'><thead><tr><th>Ip<th>Name<th>Total<th>Sent<th>Received<th>tcp<th>udp<th>icmp<th>http<th>p2p<th>ftp</th></tr></thead><tbody>";
++echo "<table class='table table-striped table-hover'><thead><tr><th>Ip<th>Name<th>Total<th>Sent<th>Received<th>tcp<th>udp<th>icmp<th>http<th>smtp<th>ftp</th></tr></thead><tbody>";
+ $r = $result->fetch();
+ $db = NULL;
+ echo "<tr class='table-striped'><td>";
+diff --git a/phphtdocs/include.php b/phphtdocs/include.php
+index 65f55ec..1c7edaf 100644
+--- a/phphtdocs/include.php
++++ b/phphtdocs/include.php
+@@ -45,7 +45,7 @@ function fmtb($kbytes)
+ 		$Suffix = 'T';
+ 		}
+ 
+-	return(sprintf("<td><tt>%.1f%s</td>", $Output, $Suffix));
++	return(sprintf("<td>%.1f%s</td>", $Output, $Suffix));
+ 	}
+ 
+ function ip2s32($ip) {
+diff --git a/phphtdocs/index.php b/phphtdocs/index.php
+index 43dcce1..e3b3084 100644
+--- a/phphtdocs/index.php
++++ b/phphtdocs/index.php
+@@ -13,8 +13,11 @@
+ <?
+ // Get variables from url
+ 
+-if (isset($_GET['sensor_name']) && $_GET['sensor_name'] != "none")
++if (isset($_GET['sensor_name']) && $_GET['sensor_name'] != "none") {
+     $sensor_name = $_GET['sensor_name'];
++} else {
++    $sensor_name = 'unset';
++}
+ 
+ if (isset($_GET['interval']) && $_GET['interval'] != "none")
+     $interval = $_GET['interval'];
+@@ -115,7 +118,7 @@ group by ip) as rx
+ where tx.ip = rx.ip
+ order by total desc;";
+ 
+-//echo "<pre>$sql</pre>" error_log($sql);
++//echo "<pre>$sql</pre>";
+ $pdoResult = $db->query($sql);
+ $result = $pdoResult->fetchAll();
+ $db = NULL;
+@@ -129,7 +132,7 @@ if (!isset($subnet)) // Set this now for total graphs
+ 	$subnet = "0.0.0.0/0";
+ 
+ // Output Total Line
+-echo "<TR><TD><a href=Total>Total</a><TD>$subnet";
++echo "<TR><TD><a href='#Total'>Total</a><TD>$subnet";
+ foreach (array("total", "sent", "received", "tcp", "udp", "icmp", "http", "p2p", "ftp") as $key)
+ 	{
+ 	for($Counter=0, $Total = 0; $Counter < $num_rows; $Counter++)

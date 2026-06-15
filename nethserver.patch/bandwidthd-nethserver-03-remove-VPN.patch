@@ -1,0 +1,71 @@
+diff --git a/graph.c b/graph.c
+index c2a2bdd..44cbcb4 100644
+--- a/graph.c
++++ b/graph.c
+@@ -469,13 +469,12 @@ unsigned long long int GraphData(gdImagePtr im, gdImagePtr im2, struct IPDataSto
+     char Buffer[30];
+     char Buffer2[50];
+     
+-    int blue, lblue, red, yellow, purple, green, brown, black;
+-    int blue2, lblue2, red2, yellow2, purple2, green2, brown2, black2;
++    int blue, lblue, red, purple, green, brown, black;
++    int blue2, lblue2, red2, purple2, green2, brown2, black2;
+ 
+ 	unsigned long long int SentPeak = 0;
+ 	unsigned long long int ReceivedPeak = 0;
+ 
+-    yellow   = gdImageColorAllocate(im, 255, 255, 0);
+     purple   = gdImageColorAllocate(im, 255, 0, 255);
+     green    = gdImageColorAllocate(im, 0, 255, 0);
+     blue     = gdImageColorAllocate(im, 0, 0, 255);
+@@ -484,7 +483,6 @@ unsigned long long int GraphData(gdImagePtr im, gdImagePtr im2, struct IPDataSto
+     red      = gdImageColorAllocate(im, 255, 0, 0);
+     black 	 = gdImageColorAllocate(im, 0, 0, 0);
+     
+-    yellow2  = gdImageColorAllocate(im2, 255, 255, 0);
+     purple2   = gdImageColorAllocate(im2, 255, 0, 255);
+     green2   = gdImageColorAllocate(im2, 0, 255, 0);
+     blue2    = gdImageColorAllocate(im2, 0, 0, 255);
+@@ -661,7 +659,6 @@ unsigned long long int GraphData(gdImagePtr im, gdImagePtr im2, struct IPDataSto
+ 
+                 // Plot them!
+ 				// Sent
+-                gdImageLine(im, Counter, (YHEIGHT-YOFFSET) - total[Counter], Counter, YHEIGHT-YOFFSET-1, yellow);
+                 gdImageLine(im, Counter, (YHEIGHT-YOFFSET) - icmp[Counter], Counter, YHEIGHT-YOFFSET-1, red);
+                 gdImageLine(im, Counter, (YHEIGHT-YOFFSET) - udp[Counter], Counter, (YHEIGHT-YOFFSET) - icmp[Counter] - 1, brown);
+                 gdImageLine(im, Counter, (YHEIGHT-YOFFSET) - tcp[Counter], Counter, (YHEIGHT-YOFFSET) - udp[Counter] - 1, green);
+@@ -670,7 +667,6 @@ unsigned long long int GraphData(gdImagePtr im, gdImagePtr im2, struct IPDataSto
+                 gdImageLine(im, Counter, (YHEIGHT-YOFFSET) - ftp[Counter], Counter, (YHEIGHT-YOFFSET) - http[Counter] - 1, lblue);
+ 								
+ 				// Receive
+-                gdImageLine(im2, Counter, (YHEIGHT-YOFFSET) - total2[Counter], Counter, YHEIGHT-YOFFSET-1, yellow2);
+                 gdImageLine(im2, Counter, (YHEIGHT-YOFFSET) - icmp2[Counter], Counter, YHEIGHT-YOFFSET-1, red2);
+                 gdImageLine(im2, Counter, (YHEIGHT-YOFFSET) - udp2[Counter], Counter, (YHEIGHT-YOFFSET) - icmp2[Counter] - 1, brown2);
+                 gdImageLine(im2, Counter, (YHEIGHT-YOFFSET) - tcp2[Counter], Counter, (YHEIGHT-YOFFSET) - udp2[Counter] - 1, green2);
+diff --git a/phphtdocs/graph.php b/phphtdocs/graph.php
+index 9c09998..02f35ca 100644
+--- a/phphtdocs/graph.php
++++ b/phphtdocs/graph.php
+@@ -171,7 +171,6 @@ header("Content-type: image/png");
+ 
+ $im = imagecreate($width, $height);
+ $white = imagecolorallocate($im, 255, 255, 255);
+-$yellow = ImageColorAllocate($im, 255, 255, 0);
+ $purple = ImageColorAllocate($im, 255, 0, 255);
+ $green  = ImageColorAllocate($im, 0, 255, 0);
+ $blue   = ImageColorAllocate($im, 0, 0, 255);
+@@ -208,7 +207,6 @@ for($Counter=XOFFSET+1; $Counter < $width; $Counter++)
+ 
+ 		// Plot them!
+ 		//echo "$Counter:".$Counter." (h-y)-t:".($height-YOFFSET) - $total[$Counter]." h-YO-1:".$height-YOFFSET-1;
+-        ImageLine($im, $Counter, ($height-YOFFSET) - $total[$Counter], $Counter, $height-YOFFSET-1, $yellow);
+         ImageLine($im, $Counter, ($height-YOFFSET) - $icmp[$Counter], $Counter, $height-YOFFSET-1, $red);
+         ImageLine($im, $Counter, ($height-YOFFSET) - $udp[$Counter], $Counter, ($height-YOFFSET) - $icmp[$Counter] - 1, $brown);
+         ImageLine($im, $Counter, ($height-YOFFSET) - $tcp[$Counter], $Counter, ($height-YOFFSET) - $udp[$Counter] - 1, $green);
+@@ -455,4 +453,4 @@ while ($YTic <= ($YMax - $YMax/10))
+ 	}
+ 
+ imagepng($im); 
+-imagedestroy($im);
+\ No newline at end of file
++imagedestroy($im);

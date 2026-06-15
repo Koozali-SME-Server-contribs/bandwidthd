@@ -1,0 +1,23 @@
+--- bandwidthd-2.0.1.1/phphtdocs/graph.php.ori	2026-06-14 23:56:03.992116226 -0400
++++ bandwidthd-2.0.1.1/phphtdocs/graph.php	2026-06-15 00:02:30.192768771 -0400
+@@ -282,11 +282,11 @@
+ $YMax += $YMax*0.05;    // Add an extra 5%
+ 
+ // if a y scale was specified override YMax
+-if (isset($yscale))
++if (isset($yscale)&& $yscale > 0)
+     $YMax = $yscale/8;
+ 
+ // Avoid divide by zero
+-if ($YMax == 0)
++if ($YMax == 0 || $yscale == 0 )
+ 	$YMax = 1;
+ 
+ // Plot the data
+@@ -578,4 +578,4 @@
+ 	}
+ 
+ imagepng($im); 
+-imagedestroy($im);
+\ Pas de fin de ligne à la fin du fichier
++imagedestroy($im);

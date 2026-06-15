@@ -1,9 +1,11 @@
 # You can compile this without postgresql support by running:
 # rpmbuild -ba bandwidthd.spec --without pgsql
+%define _debugsource_template %{nil}
+%define undefine _debuginfo_subpackages
 
 Name:           bandwidthd
 Version:        2.0.1.1
-Release: 9%{?dist}
+Release: 10%{?dist}
 Summary:        Tracks network usage and builds html and graphs
 
 Group:          System Environment/Daemons
@@ -16,8 +18,12 @@ Patch0:         bandwidthd-destdir.patch
 Patch1:         bandwidthd-pgsql.patch
 Patch2:		bandwidthd-mysql.patch
 Patch3: 	bandwidthd-2.0.1.1-mariadb.patch
+#https://sourceforge.net/p/bandwidthd/patches/21/
 Patch4: 	0001-Gracefuly-exit-upon-pcap_findalldevs-error.patch
+# fromn debian 
 Patch5:		bandwidthd-gcc5.patch
+#https://sourceforge.net/p/bandwidthd/patches/17/
+Patch6:  	bandwidthd-phpdivbyzero.patch
 # from Nethserver
 #Patch6:         
 
@@ -64,6 +70,8 @@ is graphed on a Celeron 450 every 10 minutes.
 %patch2 -p1 
 #-b .mysql
 %patch3 -p1
+%patch5 -p1 -F 3
+%patch6 -p1
 
 %build
 cp -af /usr/lib/rpm/config.{sub,guess} .
@@ -75,7 +83,7 @@ autoconf
   --bindir=%{_bindir} \
   --localstatedir=%{_var}/www\
   --datadir=%{_var}/www
-make -j2
+make -j1
 # # in place of make %{?_smp_mflags} as it will do -j4 on builder and one task will end before the one it needs
 
 
@@ -119,20 +127,33 @@ rm -rf $RPM_BUILD_ROOT
 %defattr(-,root,root,-)
 %doc README CHANGELOG TODO
 %{?!_without_pgsql:%doc phphtdocs}
-%attr(755,admin,www) %{_var}/www/%{name}/phphtdocs/*.php
-%attr(755,admin,www) %{_var}/www/%{name}/phphtdocs/*.conf
+
+# service scripts and config
 %config(noreplace) %{_sysconfdir}/%{name}.conf
 %config(noreplace) %{_sysconfdir}/httpd/conf.d/%{name}.conf
 %attr(755,root,root) %{_sysconfdir}/rc.d/init.d/%{name}
 %attr(644,root,root) %{_unitdir}/%{name}.service
-
-
 %{_sbindir}/%{name}
+
+# Specific for SME Server
 %dir %{_var}/www/%{name}
-%{_var}/www/%{name}/*
+%dir %{_var}/www/%{name}/phphtdocs
+
+# web interface files 
+%attr(755,admin,www) %{_var}/www/%{name}/phphtdocs/*.php
+%attr(755,admin,www) %{_var}/www/%{name}/phphtdocs/*.conf
+%attr(755,admin,www) %{_var}/www/%{name}/htdocs/*.gif
+%attr(755,admin,www) %{_var}/www/%{name}/phphtdocs/*.gif
 %attr(755,root,root) %{_var}/www/%{name}/phphtdocs/*.sh
 
 %changelog
+* Sun Jun 14 2026 Jean-Philippe Pialasse <jpp@koozali.org> 2.0.1.1-10.sme
+- build for SME 11
+- tidy file section
+- prevent crash is no network Gracefuly-exit-upon-pcap_findalldevs-error [SF: 21]
+- apply gcc5 patch GCC 8+ on el8 C99 inline conflict with previous C98
+- fix php div by zero [SF: 17]
+
 * Wed Jun 29 2022 Jean-Philippe Pialasse <tests@pialasse.com> 2.0.1.1-9.sme
 - fix systemd unit chmod [SME: 11046]
 
